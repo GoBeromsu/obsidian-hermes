@@ -1,7 +1,7 @@
 import { Notice } from "obsidian";
 import type { NotificationSettings } from "../types/snapshot";
 import { type Alert } from "./kanban";
-import { icon } from "./ui";
+import { icon, iconButton } from "./ui";
 
 const STUCK: Record<string, { icon: string; headline: string; sticky: boolean } | undefined> = {
   blocked: { icon: "ban", headline: "Blocked — needs your input", sticky: true },
@@ -32,9 +32,8 @@ export function noticeStuck(alerts: Alert[], open: (board: string, task?: string
     const fragment = createFragment();
     const box = fragment.createDiv("hm-k-notice");
     const head = box.createDiv("hm-k-notice-head");
-    const addOpen = (parent: HTMLElement, label: string, task?: string, accessibleLabel = label): void => {
-      parent.createEl("button", { text: label, attr: { type: "button", "aria-label": accessibleLabel } }).addEventListener("click", event => {
-        event.stopPropagation();
+    const addOpen = (parent: HTMLElement, label: string, task?: string): void => {
+      iconButton(parent, "arrow-up-right", label, () => {
         notice.hide();
         open(first.board, task);
       });
@@ -52,17 +51,14 @@ export function noticeStuck(alerts: Alert[], open: (board: string, task?: string
         const row = box.createDiv("hm-k-notice-row");
         icon(row, look(a).icon);
         row.createSpan({ text: a.title });
-        addOpen(row, "Open task", a.task, `Open task: ${a.title}`);
+        addOpen(row, `Open task: ${a.title}`, a.task);
       }
       if (list.length > 3) box.createDiv({ cls: "hm-muted", text: `+${list.length - 3} more` });
     }
     const actions = box.createDiv("hm-k-notice-actions");
     if (list.length === 1) addOpen(actions, "Open task", first.task);
     else addOpen(actions, "Open board");
-    actions.createEl("button", { text: "Dismiss", attr: { type: "button" } }).addEventListener("click", event => {
-      event.stopPropagation();
-      notice.hide();
-    });
+    iconButton(actions, "x", "Dismiss", () => notice.hide());
     const notice = new Notice(fragment, list.some(a => look(a).sticky) ? 0 : 10_000);
   }
 }

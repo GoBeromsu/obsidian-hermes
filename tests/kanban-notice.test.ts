@@ -5,16 +5,16 @@ import { DEFAULT_SETTINGS } from "../src/types/snapshot";
 // Minimal Obsidian DOM boundary: dispatch the real handlers, including bubbling to the notice body.
 class Node extends EventTarget {
   readonly children: Node[] = [];
-  constructor(readonly tag: string, readonly text = "", readonly parent?: Node) { super(); }
-  createEl(tag: string, options?: { text?: string }): Node {
-    const child = new Node(tag, options?.text, this);
+  constructor(readonly tag: string, readonly text = "", readonly parent?: Node, readonly label?: string) { super(); }
+  createEl(tag: string, options?: { text?: string; attr?: Record<string, string> }): Node {
+    const child = new Node(tag, options?.text, this, options?.attr?.["aria-label"]);
     this.children.push(child);
     return child;
   }
   createDiv(options?: string | { text?: string }): Node { return this.createEl("div", typeof options === "string" ? undefined : options); }
   createSpan(options?: { text?: string; cls?: string }): Node { return this.createEl("span", options); }
   find(tag: string, text: string): Node | undefined {
-    return this.tag === tag && this.text === text ? this : this.children.map(child => child.find(tag, text)).find(Boolean);
+    return this.tag === tag && (tag === "button" ? this.label : this.text) === text ? this : this.children.map(child => child.find(tag, text)).find(Boolean);
   }
   click(): void {
     const event = new Event("click", { bubbles: true });
@@ -47,7 +47,9 @@ test("only the explicit Open action activates the task leaf", () => {
   let activeLeaf = "editor";
   noticeStuck([first], (board, task) => { activeLeaf = `${board}/${task}`; }, DEFAULT_SETTINGS);
   expect(activeLeaf).toBe("editor");
-  root.find("button", "Open task")!.click();
+  const open = root.find("button", "Open task");
+  expect(open?.text).toBe("");
+  open!.click();
   expect(activeLeaf).toBe("work/t_one");
 });
 
@@ -58,11 +60,13 @@ test("a grouped notice offers task and board actions, while Dismiss does not nav
   show();
   root.find("span", "Task two")!.click();
   expect(opened).toEqual([]);
-  root.find("span", "Task two")!.parent!.find("button", "Open task")!.click();
+  root.find("span", "Task two")!.parent!.find("button", "Open task: Task two")!.click();
   expect(opened).toEqual([["work", "t_two"]]);
   root = new Node("fragment");
   show();
-  root.find("button", "Dismiss")!.click();
+  const dismiss = root.find("button", "Dismiss");
+  expect(dismiss?.text).toBe("");
+  dismiss!.click();
   expect(opened).toEqual([["work", "t_two"]]);
   root = new Node("fragment");
   show();

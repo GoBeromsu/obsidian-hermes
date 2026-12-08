@@ -105,17 +105,15 @@ export class HermesCronSettingsTab extends PluginSettingTab {
         items: [
           {
             name: "Enable notifications",
-            desc: "Off silences background alerts below. Feedback for your actions stays visible.",
+            desc: "Background alerts only.",
             control: { type: "toggle", key: "notificationsEnabled" },
           },
           {
-            name: "Kanban tasks needing attention",
-            desc: "A task is blocked or sent to triage after repeated blocks.",
+            name: "Kanban: Needs attention",
             control: { type: "toggle", key: "kanbanAttentionNotify" },
           },
           {
-            name: "Kanban task failures",
-            desc: "A task gave up, crashed, or timed out.",
+            name: "Kanban: Task failures",
             control: { type: "toggle", key: "kanbanFailureNotify" },
           },
         ],
