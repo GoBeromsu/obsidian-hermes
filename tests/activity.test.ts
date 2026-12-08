@@ -21,8 +21,9 @@ test("the script reads one profile directory and a failed read is told apart fro
 });
 
 test("the queries answer in the shape the parsers expect, and a task finds its child by goal", async () => {
-  const t = Math.floor(Date.now() / 1000);
   const db = new Database(":memory:");
+  // Use the same clock as the SQL under test; fixture rows must be recent relative to SQLite's "now".
+  const { t } = db.query<{ t: number }, []>("select strftime('%s','now') + 0 as t").get()!;
   // Column types as in Hermes: the REAL ones matter, because the query compares them with strftime(), which is text.
   db.run(`create table sessions (id, source, title, model, model_config, parent_session_id, started_at real, ended_at real, end_reason,
       last_activity_at real, last_activity_description, api_call_count integer, input_tokens integer, output_tokens integer,
