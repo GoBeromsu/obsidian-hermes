@@ -1,4 +1,5 @@
 import { Notice } from "obsidian";
+import type { NotificationSettings } from "../types/snapshot";
 import { type Alert } from "./kanban";
 import { icon } from "./ui";
 
@@ -10,10 +11,20 @@ const STUCK: Record<string, { icon: string; headline: string; sticky: boolean } 
   timed_out: { icon: "timer-off", headline: "Timed out — will retry automatically", sticky: false },
 };
 
-/** One Notice per board; a click opens the board, or the task when the Notice names one. */
-export function noticeStuck(alerts: Alert[], open: (board: string, task?: string) => void): void {
+export function watchesKanban(settings: NotificationSettings): boolean {
+  return settings.notificationsEnabled && (settings.kanbanAttentionNotify || settings.kanbanFailureNotify);
+}
+
+/** One Notice per board. Only an explicit Open button navigates. */
+export function noticeStuck(alerts: Alert[], open: (board: string, task?: string) => void, settings: NotificationSettings): void {
+  if (!watchesKanban(settings)) return;
   const byBoard = new Map<string, Alert[]>();
-  for (const a of alerts) byBoard.set(a.board, [...(byBoard.get(a.board) ?? []), a]);
+  for (const a of alerts) {
+    const needsAttention = a.kind === "blocked" || a.kind === "block_loop_detected";
+    if (needsAttention ? settings.kanbanAttentionNotify : settings.kanbanFailureNotify) {
+      byBoard.set(a.board, [...(byBoard.get(a.board) ?? []), a]);
+    }
+  }
   const look = (a: Alert) => STUCK[a.kind] ?? { icon: "triangle-alert", headline: a.kind, sticky: true };
   for (const list of byBoard.values()) {
     const [first] = list;
@@ -21,7 +32,13 @@ export function noticeStuck(alerts: Alert[], open: (board: string, task?: string
     const fragment = createFragment();
     const box = fragment.createDiv("hm-k-notice");
     const head = box.createDiv("hm-k-notice-head");
-    const rows: [HTMLElement, string][] = [];
+    const addOpen = (parent: HTMLElement, label: string, task?: string, accessibleLabel = label): void => {
+      parent.createEl("button", { text: label, attr: { type: "button", "aria-label": accessibleLabel } }).addEventListener("click", event => {
+        event.stopPropagation();
+        notice.hide();
+        open(first.board, task);
+      });
+    };
     if (list.length === 1) {
       icon(head, look(first).icon);
       head.createSpan({ text: look(first).headline });
@@ -35,14 +52,18 @@ export function noticeStuck(alerts: Alert[], open: (board: string, task?: string
         const row = box.createDiv("hm-k-notice-row");
         icon(row, look(a).icon);
         row.createSpan({ text: a.title });
-        rows.push([row, a.task]);
+        addOpen(row, "Open task", a.task, `Open task: ${a.title}`);
       }
       if (list.length > 3) box.createDiv({ cls: "hm-muted", text: `+${list.length - 3} more` });
     }
+    const actions = box.createDiv("hm-k-notice-actions");
+    if (list.length === 1) addOpen(actions, "Open task", first.task);
+    else addOpen(actions, "Open board");
+    actions.createEl("button", { text: "Dismiss", attr: { type: "button" } }).addEventListener("click", event => {
+      event.stopPropagation();
+      notice.hide();
+    });
     const notice = new Notice(fragment, list.some(a => look(a).sticky) ? 0 : 10_000);
-    const go = (task?: string): void => { notice.hide(); open(first.board, task); };
-    for (const [row, task] of rows) row.addEventListener("click", event => { event.stopPropagation(); go(task); });
-    box.addEventListener("click", () => go(list.length === 1 ? first.task : undefined));
   }
 }
 

@@ -12,6 +12,8 @@ Monitor and manage remote Hermes Agent profiles over SSH: kanban boards, a profi
 - Chat side panel to talk to any profile: type `/` for a skills menu, see what is running right now in a live strip under the log, and keep typing while a turn runs, because messages queue above the composer and send in order.
 - Cron calendar with today and week views.
 
+In **Settings → Hermes Control Center → Notifications**, turn off all background notices or choose which Kanban notices to receive: tasks needing attention (blocked or sent to triage after repeated blocks) and task failures (gave up, crashed, or timed out). Notices do not change your active view unless you click **Open task** or **Open board**. **Dismiss** closes a notice without navigating. Feedback for actions you took (including errors) still appears.
+
 ## Usage
 
 1. Add an SSH host alias in **Settings**, **Hermes Control Center**, then select the plug icon to check the connection. The alias must log in with a key, without a password prompt, and its host key must already be in your `known_hosts`.
