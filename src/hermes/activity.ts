@@ -55,6 +55,7 @@ export interface Call { readonly at: number | null; readonly error: string | nul
 const delegateFrom = (column: string): string =>
   `case when json_valid(${column}) then json_extract(${column}, '$._delegate_from') end`;
 
+// Re-tag arrays with json() after scalar subqueries; newer SQLite can discard their JSON subtype.
 const ACTIVITY_SQL = `with lease(id) as (
   select conversation_id from session_turn_leases where expires_at > strftime('%s','now') limit 50),
 live(id) as (
@@ -69,12 +70,12 @@ kid as (
   order by started_at desc limit 40)
 select json_object(
   'at', strftime('%s','now') + 0,
-  'now', (select json_group_array(json_object('id', s.id, 'source', s.source, 'title', s.title, 'model', s.model,
+  'now', json((select json_group_array(json_object('id', s.id, 'source', s.source, 'title', s.title, 'model', s.model,
       'started', s.started_at, 'last', coalesce(s.last_activity_at, s.started_at),
       'doing', substr(nullif(s.last_activity_description, ''), 1, 200), 'turn', s.id in (select id from lease),
       'parent', s.parent_session_id, 'child', ${delegateFrom("s.model_config")} is not null))
-    from sessions s where s.id in (select id from live) and s.ended_at is null),
-  'delegations', (select json_group_array(json_object('id', g.parent, 'title', p.title, 'source', p.source,
+    from sessions s where s.id in (select id from live) and s.ended_at is null)),
+  'delegations', json((select json_group_array(json_object('id', g.parent, 'title', p.title, 'source', p.source,
       'children', json((select json_group_array(json_object('id', k.id,
           'label', case when k.title like 'Subagent: %' then substr(k.title, 11) end,
           'goal', (select substr(content, 1, 200) from messages where session_id = k.id and role = 'user' order by id limit 1),
@@ -90,14 +91,14 @@ select json_object(
                      and content <> '' order by id desc limit 1)))
         from (select * from kid where parent is g.parent order by started_at) k))))
     from (select parent, max(started_at) latest from kid group by parent order by latest desc) g
-    left join sessions p on p.id = g.parent),
-  'async', (select json_group_array(json_object('state', state, 'delivery', delivery_state,
+    left join sessions p on p.id = g.parent)),
+  'async', json((select json_group_array(json_object('state', state, 'delivery', delivery_state,
       'dispatched', dispatched_at, 'completed', completed_at,
       'tasks', json_array_length(task_json, '$.goals'), 'goal', substr(json_extract(task_json, '$.goal'), 1, 200)))
     from (select state, delivery_state, dispatched_at, completed_at,
             case when json_valid(task_json) then task_json end task_json
-          from async_delegations order by dispatched_at desc limit 10)),
-  'recent', (select json_group_array(json_object('source', r.source, 'title', r.title, 'model', r.model,
+          from async_delegations order by dispatched_at desc limit 10))),
+  'recent', json((select json_group_array(json_object('source', r.source, 'title', r.title, 'model', r.model,
       'last', coalesce(r.last_activity_at, r.started_at),
       'msgs', r.message_count, 'cost', r.estimated_cost_usd, 'costStatus', r.cost_status,
       'kids', (select count(*) from sessions c where c.parent_session_id = r.id
@@ -107,7 +108,7 @@ select json_object(
           from sessions
           where coalesce(hidden, 0) = 0 and coalesce(archived, 0) = 0 and source <> 'tool'
             and ${delegateFrom("model_config")} is null
-          order by coalesce(last_activity_at, started_at) desc, started_at desc limit 15) r));`;
+          order by coalesce(last_activity_at, started_at) desc, started_at desc limit 15) r)));`;
 
 const LIVE_SQL = `select json_group_array(json_object(
   'goal', case when instr(t, char(10) || 'goal: ') > 0 then (select substr(g, 1, min(200, instr(g || char(10), char(10)) - 1))
