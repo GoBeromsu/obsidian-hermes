@@ -754,8 +754,9 @@ textarea.hm-k-edit { width: 100%; min-height: 120px; font-family: var(--font-mon
 .hm-k-desc .hm-chip { margin-left: 6px; }
 .hm-k-notice { display: flex; flex-direction: column; gap: 4px; }
 .hm-k-notice-head { display: flex; align-items: center; gap: 6px; font-weight: 600; }
-.hm-k-notice-row { display: flex; align-items: center; gap: 6px; cursor: pointer; }
-.hm-k-notice-row:hover { text-decoration: underline; }
+.hm-k-notice-row { display: flex; align-items: center; gap: 6px; }
+.hm-k-notice-row button { margin-inline-start: auto; flex-shrink: 0; }
+.hm-k-notice-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 
 @media (prefers-reduced-motion: reduce) {
   .hm-spinning.hm-spinning svg, .hm-view.hm-view .hm-spinning svg, .hm-view.hm-view .hm-empty-icon .lucide-loader { animation-duration: 2.7s; }

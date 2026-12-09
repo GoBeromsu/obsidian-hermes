@@ -91,7 +91,7 @@ export interface PersistedStore {
 }
 
 /** Settings persisted with the plugin. Contains no secrets and no remote bodies. */
-export interface ViewerSettings {
+export interface ViewerSettings extends NotificationSettings {
   readonly servers: readonly string[];
   /** Selected `(alias, profileId)` sources, encoded as `alias\u0000profileId`. */
   readonly selectedSources: readonly string[];
@@ -101,9 +101,15 @@ export interface ViewerSettings {
   readonly historyLimit: number;
   /** What a line between two profile cards counts. */
   readonly edgeMode: EdgeMode;
-  /** Notice when a Kanban task gets blocked, gives up, crashes or times out. */
-  readonly kanbanNotify: boolean;
 }
+
+export interface NotificationSettings {
+  readonly notificationsEnabled: boolean;
+  readonly kanbanAttentionNotify: boolean;
+  readonly kanbanFailureNotify: boolean;
+}
+
+export type SavedViewerSettings = Partial<ViewerSettings> & { readonly kanbanNotify?: boolean };
 
 export type EdgeMode = "handoffs" | "comments" | "links" | "all";
 
@@ -114,8 +120,22 @@ export const DEFAULT_SETTINGS: ViewerSettings = {
   persistJobNames: true,
   historyLimit: 50,
   edgeMode: "handoffs",
-  kanbanNotify: true,
+  notificationsEnabled: true,
+  kanbanAttentionNotify: true,
+  kanbanFailureNotify: true,
 };
+
+/** The old Kanban switch covered both categories; explicitly saved new values take precedence. */
+export function resolveViewerSettings(saved: SavedViewerSettings = {}): ViewerSettings {
+  const { kanbanNotify, ...settings } = saved;
+  return {
+    ...DEFAULT_SETTINGS,
+    ...settings,
+    notificationsEnabled: settings.notificationsEnabled ?? DEFAULT_SETTINGS.notificationsEnabled,
+    kanbanAttentionNotify: settings.kanbanAttentionNotify ?? kanbanNotify ?? DEFAULT_SETTINGS.kanbanAttentionNotify,
+    kanbanFailureNotify: settings.kanbanFailureNotify ?? kanbanNotify ?? DEFAULT_SETTINGS.kanbanFailureNotify,
+  };
+}
 
 /** Discovery result for one server: candidate profiles the user may select. */
 export interface DiscoveryResult {

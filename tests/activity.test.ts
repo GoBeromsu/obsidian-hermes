@@ -46,6 +46,8 @@ test("the queries answer in the shape the parsers expect, and a task finds its c
 
   const sql = activityScript("default").split("<<'SQL' || echo null\n")[1]!.split("\nSQL\n")[0]!;
   const out = db.query(sql).values()[0]![0] as string;
+  const raw = JSON.parse(out) as Record<string, unknown>;
+  for (const key of ["now", "delegations", "async", "recent"]) expect(Array.isArray(raw[key])).toBe(true);
   const a = parseActivity(dump(`activity\n${out}`))!;
   expect(a.now.map(s => [s.id, s.turn, s.child]).sort()).toEqual([["c2", false, true], ["p1", true, false]]);
   expect(a.delegations.map(g => [g.id, g.children.map(k => [k.id, k.status, k.end])])).toEqual([

@@ -1,6 +1,6 @@
 import { Plugin, type App, type WorkspaceLeaf } from "obsidian";
 import type { ObsidianSettingsAccess, TargetChangeResult } from "./types/contracts";
-import { DEFAULT_SETTINGS, type EdgeMode, type ViewerSettings } from "./types/snapshot";
+import { DEFAULT_SETTINGS, resolveViewerSettings, type EdgeMode, type SavedViewerSettings, type ViewerSettings } from "./types/snapshot";
 import { ControlCenterProcesses } from "./ui/control-center-processes";
 import { SshReadOnlyAdapter } from "./ui/ssh-read-only-adapter";
 import { ViewerState } from "./ui/viewer-state";
@@ -18,7 +18,8 @@ import { HermesClient } from "./hermes/data";
 import { hues } from "./hermes/geometry";
 import { InspectClient } from "./hermes/inspect";
 import { KanbanClient, stuck } from "./hermes/kanban";
-import { KANBAN_VIEW, KanbanView, noticeStuck } from "./hermes/kanban-view";
+import { noticeStuck, watchesKanban } from "./hermes/kanban-notice";
+import { KANBAN_VIEW, KanbanView } from "./hermes/kanban-view";
 import { PROFILES_VIEW, ProfilesView } from "./hermes/profiles-view";
 import { HermesView, type HermesHost, type Layout } from "./hermes/ui";
 import { HermesChat } from "./hermes/chat";
@@ -28,7 +29,7 @@ import { message } from "./hermes/kanban-drawer";
 import type { CronJobRecord, ProfileRef } from "./types/hermes-cron";
 
 interface PersistedData {
-  readonly settings?: Partial<ViewerSettings>;
+  readonly settings?: SavedViewerSettings;
   readonly remoteHomes?: Record<string, string>;
   readonly hermesLayouts?: Record<string, Layout>;
   readonly hermesHues?: Record<string, number>;
@@ -76,7 +77,7 @@ export default class HermesCronViewerPlugin extends Plugin {
       }
     }
     const data = await this.data.read<PersistedData & Record<string, unknown>>();
-    this.settings = { ...DEFAULT_SETTINGS, ...(data.settings ?? {}) };
+    this.settings = resolveViewerSettings(data.settings ?? undefined);
     this.remoteHomes = { ...(data.remoteHomes ?? {}) };
     this.layouts = { ...(data.hermesLayouts ?? {}) };
     this.boards = { ...(data.hermesBoards ?? {}) };
@@ -207,6 +208,7 @@ export default class HermesCronViewerPlugin extends Plugin {
     if (this.settings.persistJobNames && !settings.persistJobNames) void this.cache.drop();
     const serversChanged = settings.servers.join("\0") !== this.settings.servers.join("\0");
     this.settings = settings;
+    if (!watchesKanban(settings)) this.cursors = {};
     if (serversChanged) {
       for (const type of [KANBAN_VIEW, PROFILES_VIEW, CHAT_VIEW]) {
         for (const leaf of this.app.workspace.getLeavesOfType(type)) if (leaf.view instanceof HermesView) leaf.view.serversChanged();
@@ -300,15 +302,15 @@ export default class HermesCronViewerPlugin extends Plugin {
 
   /** Stuck-task notices for every board on every host; the first read of a board only seeds its cursor. */
   private watch(): void {
-    if (!this.settings.kanbanNotify) { this.cursors = {}; return; }
+    if (!watchesKanban(this.settings)) return;
     for (const alias of this.settings.servers) {
       if (this.watching.has(alias)) continue;
       this.watching.add(alias);
       void this.kanban.events(alias, this.cursors[alias] ?? {}).then(feed => {
-        if (this.unloaded || !feed || !this.settings.kanbanNotify || !this.settings.servers.includes(alias)) return;
+        if (this.unloaded || !feed || !watchesKanban(this.settings) || !this.settings.servers.includes(alias)) return;
         const { alerts, next } = stuck(feed, this.cursors[alias] ?? {}, this.kanban.mine, Date.now());
         this.cursors[alias] = next;
-        noticeStuck(alerts, (board, task) => void this.openHermes(KANBAN_VIEW, alias, task ? { board, task } : { board }));
+        noticeStuck(alerts, (board, task) => void this.openHermes(KANBAN_VIEW, alias, task ? { board, task } : { board }), this.settings);
       }).finally(() => this.watching.delete(alias));
     }
   }

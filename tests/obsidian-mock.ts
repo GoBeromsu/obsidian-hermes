@@ -24,7 +24,7 @@ await mock.module("obsidian", () => ({
   Menu: class {},
   Setting: class {},
   SuggestModal: class {},
-  Notice: class { constructor(text: string) { notices.push(text); } },
+  Notice: class { constructor(text: string) { notices.push(text); } hide() { /* stub */ } },
   setIcon: () => undefined,
   setTooltip: () => undefined,
   parseYaml: Bun.YAML.parse,

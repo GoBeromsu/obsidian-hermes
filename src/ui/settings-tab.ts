@@ -101,12 +101,22 @@ export class HermesCronSettingsTab extends PluginSettingTab {
       },
       {
         type: "group",
-        heading: "Kanban",
-        items: [{
-          name: "Notify when a task gets stuck",
-          desc: "Blocked, sent to triage after repeated blocks, gave up, crashed or timed out. Checked every minute.",
-          control: { type: "toggle", key: "kanbanNotify" },
-        }],
+        heading: "Notifications",
+        items: [
+          {
+            name: "Enable notifications",
+            desc: "Background alerts only.",
+            control: { type: "toggle", key: "notificationsEnabled" },
+          },
+          {
+            name: "Kanban: Needs attention",
+            control: { type: "toggle", key: "kanbanAttentionNotify" },
+          },
+          {
+            name: "Kanban: Task failures",
+            control: { type: "toggle", key: "kanbanFailureNotify" },
+          },
+        ],
       },
       { type: "group", heading: "Storage", items: this.storageDefinitions() },
     ];
